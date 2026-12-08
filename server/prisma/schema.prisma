@@ -1,0 +1,69 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+model User {
+  id           String        @id @default(cuid())
+  name         String
+  email        String        @unique
+  passwordHash String
+  baseCurrency String        @default("INR")
+  createdAt    DateTime      @default(now())
+  categories   Category[]
+  transactions Transaction[]
+  budgets      Budget[]
+  recurring    RecurringRule[]
+}
+model Category {
+  id           String        @id @default(cuid())
+  userId       String
+  name         String
+  color        String        @default("#8b5cf6")
+  kind         String        @default("expense")
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+  @@unique([userId, name, kind])
+}
+model Transaction {
+  id          String    @id @default(cuid())
+  userId      String
+  categoryId  String?
+  description String
+  amount      Decimal   @db.Decimal(14, 2)
+  currency    String    @default("INR")
+  baseAmount  Decimal   @db.Decimal(14, 2)
+  baseCurrency String  @default("INR")
+  fxRate      Decimal   @db.Decimal(18, 8)
+  type        String
+  date        DateTime
+  source      String    @default("manual")
+  createdAt   DateTime  @default(now())
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category    Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  @@index([userId, date])
+}
+model Budget {
+  id          String   @id @default(cuid())
+  userId      String
+  categoryId  String?
+  month       String
+  limitAmount Decimal  @db.Decimal(14, 2)
+  currency    String   @default("INR")
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([userId, categoryId, month])
+}
+model RecurringRule {
+  id          String   @id @default(cuid())
+  userId      String
+  description String
+  amount      Decimal  @db.Decimal(14, 2)
+  currency    String   @default("INR")
+  type        String   @default("expense")
+  frequency   String   @default("monthly")
+  nextRun     DateTime
+  active      Boolean  @default(true)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
